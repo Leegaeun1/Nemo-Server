@@ -39,25 +39,28 @@ Nemo-Server/
 ├── core/net.py                      # AdaFace IR-50 model definition
 ├── requirements.txt
 │
-├── extract_coords_new.py            # Proposed method on YOLO: per-frame boxes by source
-├── extract_coords_old.py            # YOLO baseline (single forward)
-├── extract_coords_scrfd.py          # SCRFD baseline + proposed (ByteTrack)
-├── extract_coords_yunet.py          # YuNet baseline + proposed (ByteTrack)
-├── compare_all_V3.py                # Recall / Miss Rate / CovC / Exposed-Fr, hard frames
-├── analyze_ablation.py              # Ablation (FwdHeat, RevDet, RevHeat, Full)
-├── save_tracks.py                   # Save detection/tracking once for offline sweeps
-├── sweep_heatmap.py                 # Heatmap hyperparameter sensitivity (one at a time)
+├── experiments/                     # Paper experiments, numbered in run order (run from any folder)
+│   ├── 0a_label_video.py            # Labeling helper (frames + pre-filled LabelMe JSON)
+│   ├── 0b_sample_frames.py          # Frame sampling for registered-user labels
+│   ├── 1_extract_yolo_baseline.py   # YOLO baseline (single forward)
+│   ├── 1_extract_yolo_proposed.py   # Proposed method on YOLO: per-frame boxes by source
+│   ├── 1_extract_scrfd.py           # SCRFD baseline + proposed (ByteTrack)
+│   ├── 1_extract_yunet.py           # YuNet baseline + proposed (ByteTrack)
+│   ├── 2_metrics_main.py            # Recall / Miss Rate / CovC / Exposed-Fr, hard frames
+│   ├── 2_metrics_ablation.py        # Ablation (FwdHeat, RevDet, RevHeat, Full)
+│   ├── 2_video_stats.py             # Per-video statistics table
+│   ├── 3a_save_tracks.py            # Save detection/tracking once for offline sweeps
+│   ├── 3b_sweep_heatmap.py          # Heatmap hyperparameter sensitivity (one at a time)
+│   ├── 4_identity_eval.py           # FRR / FAR_s on the registered-user labeled frames
+│   ├── 4_identity_similarity.py     # Genuine / impostor similarity and threshold sweep
+│   ├── 5a_find_figure_frames.py     # Qualitative figure helpers
+│   ├── 5b_make_figure_panels.py
+│   ├── 5c_crop_figure.py
+│   └── 9_check_frame.py, 9_labelme_view.py   # Debugging helpers
 │
-├── measure_identity.py              # FRR / FAR_s on the registered-user labeled frames
-├── identity_similarity.py           # Genuine / impostor similarity and threshold sweep
-├── sample_frames.py                 # Frame sampling for labeling
-├── label_video.py                   # Labeling helper
-├── video_stats.py                   # Per-video statistics table
-│
-├── verify_heatmap_engine.py         # Compares the shared engine with saved results
-├── find_good_frames.py, check_frame.py, crop_figure.py, make_figure_panels.py
-                                     # Qualitative figure helpers
-└── vidoe_links.md                   # video link
+├── archive/                         # Old one-off scripts and unused configs (not needed)
+├── pictures/                        # Figures
+└── video_links.md                   # Source links of the 10 test videos (Pexels)
 
 ```
 
@@ -125,17 +128,17 @@ When processing finishes, the server sends a completion notification through FCM
 Run in this order. Videos, labels and weights must be in place first.
 
 ```
-python extract_coords_old.py   <model>     # baseline
-python extract_coords_new.py   <model>     # proposed (YOLO)
-python extract_coords_scrfd.py             # SCRFD
-python extract_coords_yunet.py             # YuNet
-python compare_all_V3.py                   # Recall / Miss Rate / CovC / Exposed-Fr
-python analyze_ablation.py                 # ablation
-python save_tracks.py ; python sweep_heatmap.py   # sensitivity analysis
-python measure_identity.py                 # FRR / FAR_s
+python experiments/1_extract_yolo_baseline.py  <model>   # baseline
+python experiments/1_extract_yolo_proposed.py  <model>   # proposed (YOLO)
+python experiments/1_extract_scrfd.py                    # SCRFD
+python experiments/1_extract_yunet.py                    # YuNet
+python experiments/2_metrics_main.py  results_reset/<model>      # Recall / Miss Rate / CovC / Exposed-Fr
+python experiments/2_metrics_ablation.py  results_reset/<model>  # ablation
+python experiments/3a_save_tracks.py ; python experiments/3b_sweep_heatmap.py   # sensitivity analysis
+python experiments/4_identity_eval.py                    # FRR / FAR_s
 ```
 
-`run_remaining.ps1` runs the full set sequentially. Results are written under `results_reset/<model>/` and `results_sweep/<model>/`. Do not use the old `results/pooled_summary.csv`, which predates the ground-truth box fix.
+Each script switches to the repository root on start, so relative paths (`videos/`, `data/`, `models/`, `results*/`) are always resolved from the root. Results are written under `results_reset/<model>/` and `results_sweep/<model>/`. Do not use the old `results/pooled_summary.csv`, which predates the ground-truth box fix.
 
 ## 4. Key Features
 
@@ -149,13 +152,13 @@ python measure_identity.py                 # FRR / FAR_s
 
 ## 5. System Pipeline
 
-![Framework overview](framework_V2.png)
+![Framework overview](pictures/framework_V2.png)
 
 Detection and tracking, heatmap-based recovery, and identity verification run separately in the forward and reverse passes; their results are then merged to decide the regions to blur. The video is processed asynchronously: FastAPI receives the request, a Celery worker (Redis broker) runs the pipeline, and the client is notified through FCM when the result is ready.
 
 ### Mobile App
 
-![Mobile app screens](screen.png)
+![Mobile app screens](pictures/screen.png)
 
 The app manages registered faces, selects a video, requests de-identification, shows the completion notification, and downloads the result video.
 
